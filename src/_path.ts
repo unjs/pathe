@@ -261,9 +261,13 @@ export const dirname: typeof path.dirname = function (p) {
 };
 
 export const format: typeof path.format = function (p) {
+  const directory = p.dir || p.root;
   const ext = p.ext ? (p.ext.startsWith(".") ? p.ext : `.${p.ext}`) : "";
-  const segments = [p.root, p.dir, p.base ?? (p.name ?? "") + ext].filter(Boolean) as string[];
-  return normalizeWindowsPath(p.root ? resolve(...segments) : segments.join("/"));
+  const base = p.base ?? (p.name ?? "") + ext;
+
+  if (!directory) return normalizeWindowsPath(base);
+  const separator = directory === p.root ? "" : "/";
+  return normalizeWindowsPath(`${directory}${separator}${base}`);
 };
 
 export const basename: typeof path.basename = function (p, extension) {
