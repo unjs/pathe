@@ -163,6 +163,8 @@ runTest("extname", extname, {
 runTest("format", format, [
   // POSIX
   [{ root: "/ignored", dir: "/home/user/dir", base: "file.txt" }, "/home/user/dir/file.txt"],
+  [{ root: "/", dir: "relative/dir", base: "file.txt" }, "relative/dir/file.txt"],
+  [{ root: "/", dir: "/foo/../bar", base: "file.txt" }, "/foo/../bar/file.txt"],
   [{ root: "/", base: "file.txt", ext: "ignored" }, "/file.txt"],
   [{ root: "/", name: "file", ext: ".txt" }, "/file.txt"],
   [{ name: "file", ext: ".txt" }, "file.txt"],
@@ -174,6 +176,7 @@ runTest("format", format, [
   // Windows
   [{ name: "file", base: "file.txt" }, "file.txt"],
   [{ dir: String.raw`C:\path\dir`, base: "file.txt" }, "C:/path/dir/file.txt"],
+  [{ root: "C:\\", dir: "C:\\", base: "file.txt" }, "C:/file.txt"],
 ]);
 
 runTest("join", join, [
