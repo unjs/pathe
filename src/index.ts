@@ -14,21 +14,21 @@ export const delimiter: ";" | ":" = /* @__PURE__ */ (() =>
 
 // Mix namespaces without side-effects of object to allow tree-shaking
 
-const _platforms = { posix: undefined, win32: undefined } as unknown as {
-  posix: NodePath["posix"];
-  win32: NodePath["win32"];
-  [key: PropertyKey]: unknown;
-};
-
 const mix = (del: ";" | ":" = delimiter) => {
-  return new Proxy(_path, {
-    get(_, prop) {
-      if (prop === "delimiter") return del;
-      if (prop === "posix") return posix;
-      if (prop === "win32") return win32;
-      return _platforms[prop] || _path[prop as keyof typeof _path];
+  const ns = { ..._path, delimiter: del };
+  Object.defineProperties(ns, {
+    posix: {
+      get: () => posix,
+      enumerable: true,
+      configurable: true,
     },
-  }) as unknown as NodePath;
+    win32: {
+      get: () => win32,
+      enumerable: true,
+      configurable: true,
+    },
+  });
+  return ns as unknown as NodePath;
 };
 
 export const posix = /* @__PURE__ */ mix(":") as NodePath["posix"];
