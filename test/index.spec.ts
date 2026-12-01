@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
+import pathDefault, {
   basename,
   dirname,
   extname,
@@ -442,6 +442,26 @@ describe("mixed namespaces", () => {
   it("nested namespaces work", () => {
     expect(posix.win32.posix.delimiter).to.equal(":");
     expect(win32.posix.win32.delimiter).to.equal(";");
+  });
+
+  it("exposes delimiter, posix, and win32 as own enumerable properties", () => {
+    for (const ns of [pathDefault, posix, win32]) {
+      expect(Object.hasOwn(ns, "delimiter")).to.equal(true);
+      expect(Object.hasOwn(ns, "posix")).to.equal(true);
+      expect(Object.hasOwn(ns, "win32")).to.equal(true);
+    }
+
+    expect({ ...pathDefault }.delimiter).to.equal(pathDefault.delimiter);
+    expect({ ...pathDefault }.posix).to.equal(posix);
+    expect({ ...pathDefault }.win32).to.equal(win32);
+
+    expect({ ...posix }.delimiter).to.equal(":");
+    expect({ ...posix }.posix).to.equal(posix);
+    expect({ ...posix }.win32).to.equal(win32);
+
+    expect({ ...win32 }.delimiter).to.equal(";");
+    expect({ ...win32 }.posix).to.equal(posix);
+    expect({ ...win32 }.win32).to.equal(win32);
   });
 });
 
