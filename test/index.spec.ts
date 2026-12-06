@@ -493,3 +493,16 @@ export function runTest<T extends AnyFunction>(
     }
   });
 }
+
+describe("lowercase Windows drive letter in cwd()", () => {
+  it("normalizes drive letter in resolve() and relative()", () => {
+    const originalCwd = process.cwd;
+    process.cwd = vi.fn(() => String.raw`c:\projects\my-app`);
+    try {
+      expect(resolve("./src/a.ts")).to.equal("C:/projects/my-app/src/a.ts");
+      expect(relative(process.cwd(), "./src/a.ts")).to.equal("src/a.ts");
+    } finally {
+      process.cwd = originalCwd;
+    }
+  });
+});
