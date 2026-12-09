@@ -417,6 +417,30 @@ describe("resolve with catastrophic process.cwd() failure", () => {
   });
 });
 
+describe("resolve and relative with lowercase Windows drive in process.cwd()", () => {
+  it("normalizes the drive letter from process.cwd()", () => {
+    const spy = vi.spyOn(process, "cwd").mockReturnValue(String.raw`c:\projects\my-app`);
+    try {
+      expect(resolve()).to.equal("C:/projects/my-app");
+      expect(resolve("./src/a.ts")).to.equal("C:/projects/my-app/src/a.ts");
+      expect(relative(process.cwd(), "./src/a.ts")).to.equal("src/a.ts");
+      expect(relative("./src/a.ts", process.cwd())).to.equal("../..");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("handles lowercase Windows drive root in process.cwd()", () => {
+    const spy = vi.spyOn(process, "cwd").mockReturnValue("c:\\");
+    try {
+      expect(resolve("a.ts")).to.equal("C:/a.ts");
+      expect(relative(process.cwd(), "a.ts")).to.equal("a.ts");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 runTest("toNamespacedPath", toNamespacedPath, {
   // POSIX
   "/foo/bar": "/foo/bar",
