@@ -407,6 +407,17 @@ runTest("resolve", resolve, [
   [String.raw`//server/share/file`, "../path", "//server/share/path"],
 ]);
 
+it("normalizes a lowercase Windows drive letter from process.cwd()", () => {
+  const cwd = String.raw`c:\projects\app`;
+  const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(cwd);
+  try {
+    expect(resolve("./src/index.ts")).to.equal("C:/projects/app/src/index.ts");
+    expect(relative(cwd, "./src/index.ts")).to.equal("src/index.ts");
+  } finally {
+    cwdSpy.mockRestore();
+  }
+});
+
 describe("resolve with catastrophic process.cwd() failure", () => {
   it("still works", () => {
     const originalCwd = process.cwd;
