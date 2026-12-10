@@ -14,6 +14,7 @@ import { normalizeWindowsPath } from "./_internal";
 const _UNC_REGEX = /^[/\\]{2}/;
 const _IS_ABSOLUTE_RE = /^[/\\](?![/\\])|^[/\\]{2}(?!\.)|^[A-Za-z]:[/\\]/;
 const _DRIVE_LETTER_RE = /^[A-Za-z]:$/;
+const _DRIVE_ROOT_RE = /^[A-Za-z]:\//;
 const _ROOT_FOLDER_RE = /^\/([A-Za-z]:)?$/;
 const _EXTNAME_RE = /.(\.[^./]+|\.)$/;
 const _PATH_ROOT_RE = /^[/\\]|^[a-zA-Z]:[/\\]/;
@@ -104,6 +105,10 @@ export const resolve: typeof path.resolve = function (...arguments_) {
   // Tracked on the source segment rather than the concatenated `resolvedPath`,
   // which can start with `//` as an artifact of joining a `/` root.
   let resolvedUNC = false;
+  // Drive root (e.g. `C:/`) of the base absolute segment. `normalizeString`
+  // drops the drive letter once a `..` pops above the root, so it is re-applied
+  // here, matching `normalize` and node's `path.win32.resolve`.
+  let resolvedDriveRoot = "";
 
   for (let index = arguments_.length - 1; index >= -1 && !resolvedAbsolute; index--) {
     const path = index >= 0 ? arguments_[index] : cwd();
@@ -116,6 +121,7 @@ export const resolve: typeof path.resolve = function (...arguments_) {
     resolvedPath = `${path}/${resolvedPath}`;
     resolvedAbsolute = isAbsolute(path);
     resolvedUNC = _UNC_REGEX.test(path);
+    resolvedDriveRoot = _DRIVE_ROOT_RE.exec(path)?.[0] || "";
   }
 
   // At this point the path should be resolved to a full absolute path, but
@@ -129,6 +135,14 @@ export const resolve: typeof path.resolve = function (...arguments_) {
   // slashes, so it is re-applied here.
   if (resolvedUNC) {
     return `//${resolvedPath}`;
+  }
+
+  // A path that resolves to a drive root keeps its trailing slash, like `normalize`.
+  if (_DRIVE_LETTER_RE.test(resolvedPath)) {
+    return `${resolvedPath}/`;
+  }
+  if (resolvedDriveRoot && resolvedPath.length === 0) {
+    return resolvedDriveRoot;
   }
 
   if (resolvedAbsolute && !isAbsolute(resolvedPath)) {
@@ -232,9 +246,17 @@ export const extname: typeof path.extname = function (p) {
 };
 
 export const relative: typeof path.relative = function (from, to) {
-  // we cast these because `split` will always be at least one string
-  const _from = resolve(from).replace(_ROOT_FOLDER_RE, "$1").split("/") as [string, ...string[]];
-  const _to = resolve(to).replace(_ROOT_FOLDER_RE, "$1").split("/") as [string, ...string[]];
+  // we cast these because `split` will always be at least one string.
+  // A resolved drive root keeps its trailing slash (`C:/`), which would
+  // otherwise split into an empty segment and count as a directory.
+  const _from = resolve(from).replace(_ROOT_FOLDER_RE, "$1").replace(/\/+$/, "").split("/") as [
+    string,
+    ...string[],
+  ];
+  const _to = resolve(to).replace(_ROOT_FOLDER_RE, "$1").replace(/\/+$/, "").split("/") as [
+    string,
+    ...string[],
+  ];
 
   // Different windows drive letters
   if (_to[0][1] === ":" && _from[0][1] === ":" && _from[0] !== _to[0]) {

@@ -399,6 +399,13 @@ runTest("resolve", resolve, [
     "C:/Windows/long/reports",
   ],
 
+  // A path that resolves to a drive root keeps the root, like `normalize`
+  // and node's `path.win32.resolve`.
+  ["C:\\", "C:/"],
+  ["c:\\", "C:/"],
+  [String.raw`C:\foo\bar`, "..", "..", "C:/"],
+  [String.raw`C:\foo\bar`, "../../..", "C:/"],
+
   // UNC paths (https://github.com/unjs/pathe/issues/245)
   [String.raw`\\server\share\file`, "//server/share/file"],
   [String.raw`\\unc-server-name\unc-path`, "//unc-server-name/unc-path"],
