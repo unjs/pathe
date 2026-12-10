@@ -46,11 +46,21 @@ Read more about path utils from [Node.js documentation](https://nodejs.org/api/p
 Pathe exports some extra utilities that do not exist in standard Node.js [path module](https://nodejs.org/api/path.html).
 In order to use them, you can import from `pathe/utils` subpath:
 
+`filename()` removes the final extension from the last component of a POSIX or Windows path. It returns `undefined` for an empty path or a path that ends with a separator. Use `basename()` from `pathe` when you want the extension included.
+
 ```js
-import { filename, normalizeAliases, resolveAlias, reverseResolveAlias } from "pathe/utils";
+import { basename } from "pathe";
+import { filename } from "pathe/utils";
+
+filename("exports/report.final.pdf"); // "report.final"
+filename("C:\\exports\\report.final.pdf"); // "report.final"
+filename("exports/.gitignore"); // ".gitignore"
+filename("exports/"); // undefined
+basename("exports/report.final.pdf"); // "report.final.pdf"
 ```
 
 ## License
+
 
 Made with 💛 Published under the [MIT](./LICENSE) license.
 
