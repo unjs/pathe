@@ -375,7 +375,7 @@ runTest("resolve", resolve, [
     "wwwroot",
     "static_files/png/",
     "../gif/image.gif",
-    () => `${process.cwd().replace(/\\/g, "/")}/wwwroot/static_files/gif/image.gif`,
+    () => `${normalizeWindowsPath(process.cwd())}/wwwroot/static_files/gif/image.gif`,
   ],
 
   // Windows
@@ -389,7 +389,7 @@ runTest("resolve", resolve, [
     "wwwroot",
     "static_files\\png\\",
     String.raw`..\gif\image.gif`,
-    () => `${process.cwd().replace(/\\/g, "/")}/wwwroot/static_files/gif/image.gif`,
+    () => `${normalizeWindowsPath(process.cwd())}/wwwroot/static_files/gif/image.gif`,
   ],
   [String.raw`C:\Windows\path\only`, "../../reports", "C:/Windows/reports"],
   [
@@ -406,6 +406,17 @@ runTest("resolve", resolve, [
   [String.raw`\\server\share\file`, "sub", "//server/share/file/sub"],
   [String.raw`//server/share/file`, "../path", "//server/share/path"],
 ]);
+
+it("normalizes a lowercase Windows drive letter from process.cwd()", () => {
+  const cwd = String.raw`c:\projects\app`;
+  const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(cwd);
+  try {
+    expect(resolve("./src/index.ts")).to.equal("C:/projects/app/src/index.ts");
+    expect(relative(cwd, "./src/index.ts")).to.equal("src/index.ts");
+  } finally {
+    cwdSpy.mockRestore();
+  }
+});
 
 describe("resolve with catastrophic process.cwd() failure", () => {
   it("still works", () => {
@@ -471,7 +482,6 @@ export function runTest<T extends AnyFunction>(
     items = Object.entries(items).map((e) => e.flat()) as Array<TestCaseArray<T>>;
   }
   describe(`${name}`, () => {
-    let cwd;
     for (const item of items) {
       const expected = item.pop() as ReturnType<T>;
       const arguments_ = item as unknown as Parameters<T>;
@@ -483,12 +493,14 @@ export function runTest<T extends AnyFunction>(
       it(`${name}(${arguments_.map((i) => _s(i)).join(",")}) should be ${_s(
         expected,
       )} on Windows`, () => {
-        cwd = process.cwd;
-        process.cwd = vi.fn(() => String.raw`C:\Windows\path\only`);
-        expect(
-          (function_ as unknown as AnyFunction<unknown[]>)(...arguments_.map((i) => _r(i))),
-        ).to.equal(_r(expected));
-        process.cwd = cwd;
+        const cwd = vi.spyOn(process, "cwd").mockReturnValue(String.raw`c:\Windows\path\only`);
+        try {
+          expect(
+            (function_ as unknown as AnyFunction<unknown[]>)(...arguments_.map((i) => _r(i))),
+          ).to.equal(_r(expected));
+        } finally {
+          cwd.mockRestore();
+        }
       });
     }
   });
