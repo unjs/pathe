@@ -27,8 +27,13 @@ export function normalizeAliases(_aliases: Record<string, string>) {
   // Resolve alias values in relation to each other
   for (const key in aliases) {
     for (const alias in aliases) {
-      // don't resolve a more specific alias with regard to a less specific one
-      if (alias === key || key.startsWith(alias)) {
+      // don't resolve a more specific (child) alias with regard to a less specific one
+      // (aliases merely sharing a name prefix, like `appConfig` and `app`, are not children)
+      if (
+        alias === key ||
+        (key.startsWith(alias) &&
+          (hasTrailingSlash(alias) || pathSeparators.has(key[alias.length])))
+      ) {
         continue;
       }
 
