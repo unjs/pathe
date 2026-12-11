@@ -32,6 +32,31 @@ describe("alias", () => {
     `);
   });
 
+  it("normalizeAliases resolves distinct aliases sharing a name prefix", () => {
+    const aliases = normalizeAliases({
+      app: "/project/src",
+      appConfig: "app/config",
+    });
+    expect(aliases.appConfig).toBe("/project/src/config");
+    expect(resolveAlias("appConfig/settings.ts", aliases)).toBe("/project/src/config/settings.ts");
+  });
+
+  it("normalizeAliases resolves ~assets through ~", () => {
+    const aliases = normalizeAliases({
+      "~": "/project/src",
+      "~assets": "~/assets",
+    });
+    expect(aliases["~assets"]).toBe("/project/src/assets");
+  });
+
+  it("normalizeAliases does not resolve child aliases through a parent alias", () => {
+    const aliases = normalizeAliases({
+      "@foo": "/root",
+      "@foo/bar": "@foo/bar/dist/index.mjs",
+    });
+    expect(aliases["@foo/bar"]).toBe("@foo/bar/dist/index.mjs");
+  });
+
   describe("resolveAlias", () => {
     for (const [from, to] of Object.entries(aliases)) {
       it(from, () => {
