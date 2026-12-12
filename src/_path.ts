@@ -150,25 +150,24 @@ export function normalizeString(path: string, allowAboveRoot: boolean) {
   let lastSegmentLength = 0;
   let lastSlash = -1;
   let dots = 0;
-  let char: string | null = null;
+  let code = 0;
   for (let index = 0; index <= path.length; ++index) {
     if (index < path.length) {
-      // casted because we know it exists thanks to the length check
-      char = path[index] as string;
-    } else if (char === "/") {
+      code = path.charCodeAt(index);
+    } else if (code === 47 /* / */) {
       break;
     } else {
-      char = "/";
+      code = 47;
     }
-    if (char === "/") {
+    if (code === 47 /* / */) {
       if (lastSlash === index - 1 || dots === 1) {
         // NOOP
       } else if (dots === 2) {
         if (
           res.length < 2 ||
           lastSegmentLength !== 2 ||
-          res[res.length - 1] !== "." ||
-          res[res.length - 2] !== "."
+          res.charCodeAt(res.length - 1) !== 46 ||
+          res.charCodeAt(res.length - 2) !== 46
         ) {
           if (res.length > 2) {
             const lastSlashIndex = res.length - lastSegmentLength - 1;
@@ -204,7 +203,7 @@ export function normalizeString(path: string, allowAboveRoot: boolean) {
       }
       lastSlash = index;
       dots = 0;
-    } else if (char === "." && dots !== -1) {
+    } else if (code === 46 /* . */ && dots !== -1) {
       ++dots;
     } else {
       dots = -1;
