@@ -303,6 +303,9 @@ it("parse", () => {
   });
 
   // Windows
+  for (const root of ["c:/", "C:/"]) {
+    expect(parse(root)).to.deep.equal({ root, dir: root, base: "", ext: "", name: "" });
+  }
   expect(parse(String.raw`C:\path\dir\file.txt`)).to.deep.equal({
     root: "C:/",
     dir: "C:/path/dir",

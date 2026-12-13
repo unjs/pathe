@@ -292,7 +292,8 @@ export const parse: typeof path.parse = function (p) {
   const root = uncRoot || _PATH_ROOT_RE.exec(p)?.[0]?.replace(/\\/g, "/") || "";
   // A path consisting only of its root has no base and its dir is the root
   const isRootOnly =
-    root.length > 1 && normalizeWindowsPath(p).replace(/\/+$/, "") === root.replace(/\/+$/, "");
+    root.length > 1 &&
+    normalizeWindowsPath(p).replace(/\/+$/, "") === normalizeWindowsPath(root).replace(/\/+$/, "");
   const base = isRootOnly ? "" : basename(p);
   const extension = extname(base);
   // Node returns an empty `dir` (not ".") when the path has no directory segment.
