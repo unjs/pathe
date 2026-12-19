@@ -449,6 +449,18 @@ runTest("matchesGlob", matchesGlob, [
   ["/foo/bar", "/foo/**", true],
   [String.raw`\foo\bar`, "/foo/**", true],
   ["/foo/bar", "/{bar,foo}/**", true],
+  // A `]` right after `[` or `[!` is a literal class member (POSIX glob
+  // rules, matching Node's `path.matchesGlob`), not the closing bracket.
+  ["x]y", "x[]]y", true],
+  ["xay", "x[]a]y", true],
+  ["xby", "x[]a]y", false],
+  ["xby", "x[!]a]y", true],
+  ["x]y", "x[!]a]y", false],
+  ["xay", "x[!]a]y", false],
+  // Without a later closing bracket the brackets are literals.
+  ["[]", "[]", true],
+  ["[!]", "[!]", true],
+  ["a", "[!]", false],
 ]);
 
 function _s(item: unknown) {
