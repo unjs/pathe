@@ -55,6 +55,24 @@ describe("alias", () => {
       expect(resolveAlias("~/foo/bar", aliases)).toBe("/src/foo/bar");
       expect(resolveAlias("~win/foo/bar", aliases)).toBe("C:/src/foo/bar");
     });
+    it("resolves distinct aliases sharing a name prefix", () => {
+      const prefixed = {
+        app: "/project/src",
+        appConfig: "app/config",
+        "~": "/project/src",
+        "~assets": "~/assets",
+        "@foo": "/root",
+        "@foo/bar": "@foo/bar/dist/index.mjs",
+      };
+      const normalized = normalizeAliases(prefixed);
+      expect(normalized.appConfig).toBe("/project/src/config");
+      expect(normalized["~assets"]).toBe("/project/src/assets");
+      expect(normalized["@foo/bar"]).toBe("@foo/bar/dist/index.mjs");
+      expect(resolveAlias("appConfig/settings.ts", prefixed)).toBe(
+        "/project/src/config/settings.ts",
+      );
+      expect(resolveAlias("~assets/logo.png", prefixed)).toBe("/project/src/assets/logo.png");
+    });
   });
 
   describe("reverseResolveAlias", () => {
