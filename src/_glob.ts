@@ -356,10 +356,17 @@ const ClassValue = /* @__PURE__ */ or([
   ClassRange,
   ClassPassthrough,
 ]);
+// A `]` immediately after `[` or `[!` is a literal member of the class, not
+// the closing bracket (POSIX glob rules, matching Node's `path.matchesGlob`):
+// `[]a]` matches `]` or `a`, and `[!]a]` matches anything except `]` and `a`.
+// Without a later closing bracket (`[]`, `[!]`) the class rule fails and the
+// brackets fall through to the literal-escape rules instead.
+const ClassLeadingBracket = /* @__PURE__ */ match("]", () => "\\]");
 const Class = /* @__PURE__ */ and(
   [
     ClassOpen,
     /* @__PURE__ */ optional(ClassNegation),
+    /* @__PURE__ */ optional(ClassLeadingBracket),
     /* @__PURE__ */ star(ClassValue),
     ClassClose,
   ],
