@@ -349,7 +349,41 @@ const ClassEscaped = /* @__PURE__ */ match(/\\./, identity);
 const ClassEscape = /* @__PURE__ */ match(/[$.*+?^(){}[|]/, (char: string) => `\\${char}`);
 const ClassSlash = /* @__PURE__ */ match(/[\\/]/, "\\\\/");
 const ClassPassthrough = /* @__PURE__ */ match(/[^$.*+?^(){}[\]|\\/]+/, identity);
+
+// POSIX character classes (`[[:alpha:]]`, `[[:digit:]]`, ...) expand to the
+// equivalent regex character ranges, as in Node's `path.matchesGlob()`.
+// Unknown names (e.g. `[[:foo:]]`) are not consumed here, so they keep
+// parsing as a literal class followed by a literal `]`.
+const POSIX_CLASSES: Record<string, string> = {
+  alnum: "A-Za-z0-9",
+  alpha: "A-Za-z",
+  ascii: "\\x00-\\x7F",
+  blank: " \\t",
+  cntrl: "\\x00-\\x1F\\x7F",
+  digit: "0-9",
+  graph: "!-~",
+  lower: "a-z",
+  print: " -~",
+  punct: "!-/:-@\\[-`{-~",
+  space: "\\s",
+  upper: "A-Z",
+  word: "A-Za-z0-9_",
+  xdigit: "A-Fa-f0-9",
+};
+const _POSIX_CLASS_RE = /\[:([a-z]+):\]/y;
+const ClassPosix: Rule = (state) => {
+  _POSIX_CLASS_RE.lastIndex = state.index;
+  const matched = _POSIX_CLASS_RE.exec(state.input);
+  const range = matched && POSIX_CLASSES[matched[1] as string];
+  if (!matched || range === undefined) {
+    return false;
+  }
+  state.output.push(range);
+  state.index += matched[0].length;
+  return true;
+};
 const ClassValue = /* @__PURE__ */ or([
+  ClassPosix,
   ClassEscaped,
   ClassEscape,
   ClassSlash,

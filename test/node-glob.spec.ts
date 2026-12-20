@@ -61,6 +61,45 @@ for (const [platform, cases] of Object.entries(globs)) {
   });
 }
 
+describe("node:path matchesGlob (POSIX character classes)", () => {
+  // [path, glob, expected]
+  const cases: [string, string, boolean][] = [
+    ["a.txt", "[[:alpha:]].txt", true],
+    ["9.txt", "[[:alpha:]].txt", false],
+    ["A", "[[:alpha:]]", true],
+    ["9", "[![:alpha:]]", true],
+    ["A", "[![:alpha:]]", false],
+    ["/", "[![:alpha:]]", false],
+    ["9", "[^[:digit:]]", false],
+    ["A", "[^[:digit:]]", true],
+    ["a", "[[:lower:]]", true],
+    ["A", "[[:lower:]]", false],
+    ["A", "[[:upper:]]", true],
+    ["5", "[a-c[:digit:]x-z]", true],
+    ["b", "[a-c[:digit:]x-z]", true],
+    ["q", "[a-c[:digit:]x-z]", false],
+    ["1", "[[:alpha:]123]", true],
+    ["5", "[[:alpha:]123]", false],
+    ["e", "[[:xdigit:]]", true],
+    ["g", "[[:xdigit:]]", false],
+    ["_", "[[:word:]]", true],
+    ["-", "[[:punct:]]", true],
+    [" ", "[[:space:]]", true],
+    [" ", "[[:blank:]]", true],
+    // A bare `[:alpha:]` is a plain class of the characters `:alph`.
+    ["a", "[:alpha:]", true],
+    ["b", "[:alpha:]", false],
+    // Unknown POSIX names keep parsing as a literal class plus `]`.
+    ["f]", "[[:foo:]]", true],
+    ["a", "[[:foo:]]", false],
+  ];
+  for (const [path, glob, expected] of cases) {
+    it(`${JSON.stringify(path)} ${expected ? "matches" : "does not match"} ${JSON.stringify(glob)}`, () => {
+      expect(matchesGlob(path, glob)).toBe(expected);
+    });
+  }
+});
+
 describe("node:path matchesGlob (non-string input)", () => {
   // Node throws a TypeError whose message matches /must be of type string/.
   // pathe also throws a TypeError, but with a different message, so the exact
