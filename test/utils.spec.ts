@@ -126,6 +126,15 @@ describe("alias", () => {
         }),
       ).toBe("/root");
     });
+    it("follows a growing chain that ends at a longer alias", () => {
+      const aliases = {
+        "out/file": "a/z",
+        a: "b/x",
+        b: "a/y",
+        "b/x/y/x/z": "/root",
+      };
+      expect(resolveAlias("out/file", aliases)).toBe("/root");
+    });
     it("terminates when a cycle keeps adding suffixes", () => {
       const aliases = { "out/file": "a/z", a: "b/x", b: "a/y" };
       expect(normalizeAliases(aliases)["out/file"]).toBe("a/y/x/z");

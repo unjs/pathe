@@ -52,8 +52,24 @@ export function normalizeAliases(_aliases: Record<string, string>) {
         ) {
           const rest = value.slice(alias.length);
           const target = aliases[alias];
+          // keep the path boundary when the alias ends with a slash
+          const needsSlash =
+            rest &&
+            target &&
+            hasTrailingSlash(alias) &&
+            !hasTrailingSlash(target) &&
+            rest[0] !== "/";
+          const next = target + (needsSlash ? "/" : "") + rest;
           const rests = appliedRests.get(alias);
+          // A longer alias that matches the new value can still end the chain
+          const matchedByLongerAlias = Object.keys(aliases).some(
+            (other) =>
+              other.length > alias.length &&
+              next.startsWith(other) &&
+              (hasTrailingSlash(other) || pathSeparators.has(next[other.length])),
+          );
           if (
+            !matchedByLongerAlias &&
             rests?.some(
               (prev) =>
                 rest.length > prev.length &&
@@ -65,14 +81,6 @@ export function normalizeAliases(_aliases: Record<string, string>) {
           ) {
             continue;
           }
-          // keep the path boundary when the alias ends with a slash
-          const needsSlash =
-            rest &&
-            target &&
-            hasTrailingSlash(alias) &&
-            !hasTrailingSlash(target) &&
-            rest[0] !== "/";
-          const next = target + (needsSlash ? "/" : "") + rest;
           if (seen.has(next)) {
             continue;
           }
