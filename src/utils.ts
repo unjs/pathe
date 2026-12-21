@@ -28,6 +28,9 @@ export function normalizeAliases(_aliases: Record<string, string>) {
   for (const key in aliases) {
     // Values already produced for this key. Revisiting one means the chain cycles.
     const seen = new Set<string | undefined>([aliases[key]]);
+    // Suffix left after each alias was applied. If the same alias matches again and the
+    // earlier suffix is still the tail, the chain keeps growing and cannot terminate.
+    const appliedRests = new Map<string, string[]>();
     let changed = true;
     while (changed) {
       changed = false;
@@ -49,8 +52,17 @@ export function normalizeAliases(_aliases: Record<string, string>) {
         ) {
           const rest = value.slice(alias.length);
           const target = aliases[alias];
-          // An alias whose target starts with itself would keep growing the value
-          if (seen.size > 1 && target?.startsWith(alias)) {
+          const rests = appliedRests.get(alias);
+          if (
+            rests?.some(
+              (prev) =>
+                rest.length > prev.length &&
+                rest.endsWith(prev) &&
+                (prev === "" ||
+                  pathSeparators.has(prev[0]) ||
+                  pathSeparators.has(rest[rest.length - prev.length - 1])),
+            )
+          ) {
             continue;
           }
           // keep the path boundary when the alias ends with a slash
@@ -65,6 +77,11 @@ export function normalizeAliases(_aliases: Record<string, string>) {
             continue;
           }
           seen.add(next);
+          if (rests) {
+            rests.push(rest);
+          } else {
+            appliedRests.set(alias, [rest]);
+          }
           aliases[key] = next;
           changed = true;
           // aliases are sorted from most to least specific, so restart with the new value
