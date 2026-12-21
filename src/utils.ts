@@ -26,8 +26,8 @@ export function normalizeAliases(_aliases: Record<string, string>) {
 
   // Resolve alias values in relation to each other
   for (const key in aliases) {
-    // Each alias is applied at most once per key, which also stops cycles
-    const applied = new Set<string>();
+    // Values already produced for this key. Revisiting one means the chain cycles.
+    const seen = new Set<string | undefined>([aliases[key]]);
     let changed = true;
     while (changed) {
       changed = false;
@@ -43,20 +43,29 @@ export function normalizeAliases(_aliases: Record<string, string>) {
         }
 
         const value = aliases[key];
-        if (applied.has(alias)) {
-          continue;
-        }
         if (
           value?.startsWith(alias) &&
           (hasTrailingSlash(alias) || pathSeparators.has(value[alias.length]))
         ) {
           const rest = value.slice(alias.length);
           const target = aliases[alias];
+          // An alias whose target starts with itself would keep growing the value
+          if (seen.size > 1 && target?.startsWith(alias)) {
+            continue;
+          }
           // keep the path boundary when the alias ends with a slash
           const needsSlash =
-            rest && hasTrailingSlash(alias) && !hasTrailingSlash(target) && rest[0] !== "/";
-          aliases[key] = target + (needsSlash ? "/" : "") + rest;
-          applied.add(alias);
+            rest &&
+            target &&
+            hasTrailingSlash(alias) &&
+            !hasTrailingSlash(target) &&
+            rest[0] !== "/";
+          const next = target + (needsSlash ? "/" : "") + rest;
+          if (seen.has(next)) {
+            continue;
+          }
+          seen.add(next);
+          aliases[key] = next;
           changed = true;
           // aliases are sorted from most to least specific, so restart with the new value
           break;

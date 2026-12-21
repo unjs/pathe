@@ -104,6 +104,28 @@ describe("alias", () => {
       const aliases = { "app/": "root/src", root: "/root", appConfig: "app/config" };
       expect(normalizeAliases(aliases).appConfig).toBe("/root/src/config");
     });
+    it("keeps empty alias targets relative", () => {
+      const aliases = { "app/": "", appConfig: "app/config" };
+      expect(normalizeAliases(aliases).appConfig).toBe("config");
+      expect(resolveAlias("appConfig/x", aliases)).toBe("config/x");
+    });
+    it("reuses an alias with a different suffix without treating it as a cycle", () => {
+      const aliases = {
+        "out/file": "a/c",
+        a: "b",
+        "b/c": "a/d",
+        "b/d": "/root",
+      };
+      expect(resolveAlias("out/file", aliases)).toBe("/root");
+      expect(
+        resolveAlias("out/file", {
+          "b/c": "a/d",
+          "out/file": "a/c",
+          a: "b",
+          "b/d": "/root",
+        }),
+      ).toBe("/root");
+    });
     it("terminates when alias values reference each other cyclically", () => {
       expect(normalizeAliases({ a: "b/x", b: "a/y", c: "a/z" })).toEqual({
         a: "a/y/x",
