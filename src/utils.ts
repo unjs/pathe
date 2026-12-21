@@ -26,19 +26,41 @@ export function normalizeAliases(_aliases: Record<string, string>) {
 
   // Resolve alias values in relation to each other
   for (const key in aliases) {
-    for (const alias in aliases) {
-      // don't resolve a more specific alias with regard to a less specific one
-      if (
-        !alias ||
-        alias === key ||
-        (key.startsWith(alias) &&
-          (hasTrailingSlash(alias) || pathSeparators.has(key[alias.length])))
-      ) {
-        continue;
-      }
+    // Each alias is applied at most once per key, which also stops cycles
+    const applied = new Set<string>();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const alias in aliases) {
+        // don't resolve a more specific alias with regard to a less specific one
+        if (
+          !alias ||
+          alias === key ||
+          (key.startsWith(alias) &&
+            (hasTrailingSlash(alias) || pathSeparators.has(key[alias.length])))
+        ) {
+          continue;
+        }
 
-      if (aliases[key]?.startsWith(alias) && pathSeparators.has(aliases[key][alias.length])) {
-        aliases[key] = aliases[alias] + aliases[key].slice(alias.length);
+        const value = aliases[key];
+        if (applied.has(alias)) {
+          continue;
+        }
+        if (
+          value?.startsWith(alias) &&
+          (hasTrailingSlash(alias) || pathSeparators.has(value[alias.length]))
+        ) {
+          const rest = value.slice(alias.length);
+          const target = aliases[alias];
+          // keep the path boundary when the alias ends with a slash
+          const needsSlash =
+            rest && hasTrailingSlash(alias) && !hasTrailingSlash(target) && rest[0] !== "/";
+          aliases[key] = target + (needsSlash ? "/" : "") + rest;
+          applied.add(alias);
+          changed = true;
+          // aliases are sorted from most to least specific, so restart with the new value
+          break;
+        }
       }
     }
   }
