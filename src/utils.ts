@@ -26,14 +26,103 @@ export function normalizeAliases(_aliases: Record<string, string>) {
 
   // Resolve alias values in relation to each other
   for (const key in aliases) {
-    for (const alias in aliases) {
-      // don't resolve a more specific alias with regard to a less specific one
-      if (alias === key || key.startsWith(alias)) {
-        continue;
-      }
+    // Values already produced for this key. Revisiting one means the chain cycles.
+    const seen = new Set<string | undefined>([aliases[key]]);
+    // Suffix left after each alias was applied. If the same alias matches again and the
+    // earlier suffix is still the tail, the chain keeps growing and cannot terminate.
+    const appliedRests = new Map<string, string[]>();
+    const usedLongerAliases = new Set<string>();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const alias in aliases) {
+        // don't resolve a more specific alias with regard to a less specific one
+        if (
+          !alias ||
+          alias === key ||
+          (key.startsWith(alias) &&
+            (hasTrailingSlash(alias) || pathSeparators.has(key[alias.length])))
+        ) {
+          continue;
+        }
 
-      if (aliases[key]?.startsWith(alias) && pathSeparators.has(aliases[key][alias.length])) {
-        aliases[key] = aliases[alias] + aliases[key].slice(alias.length);
+        const value = aliases[key];
+        if (
+          value?.startsWith(alias) &&
+          (hasTrailingSlash(alias) || pathSeparators.has(value[alias.length]))
+        ) {
+          const rest = value.slice(alias.length);
+          const target = aliases[alias];
+          // keep the path boundary when the alias ends with a slash
+          const needsSlash =
+            rest &&
+            target &&
+            hasTrailingSlash(alias) &&
+            !hasTrailingSlash(target) &&
+            rest[0] !== "/";
+          const next = target + (needsSlash ? "/" : "") + rest;
+          const rests = appliedRests.get(alias);
+          const isGrowingCycle = rests?.some(
+            (prev) =>
+              rest.length > prev.length &&
+              rest.endsWith(prev) &&
+              (prev === "" ||
+                pathSeparators.has(prev[0]) ||
+                pathSeparators.has(rest[rest.length - prev.length - 1])),
+          );
+          if (isGrowingCycle) {
+            // A longer alias that matches the new value can still end the chain,
+            // provided it can apply to this key, produces an unseen value, and
+            // has not already been used to extend a growing chain for this key.
+            let matchingLongerAlias: string | undefined;
+            for (const other in aliases) {
+              if (
+                other.length <= alias.length ||
+                usedLongerAliases.has(other) ||
+                other === key ||
+                (key.startsWith(other) &&
+                  (hasTrailingSlash(other) || pathSeparators.has(key[other.length])))
+              ) {
+                continue;
+              }
+              if (
+                next.startsWith(other) &&
+                (hasTrailingSlash(other) || pathSeparators.has(next[other.length]))
+              ) {
+                const otherRest = next.slice(other.length);
+                const otherTarget = aliases[other];
+                const otherNeedsSlash =
+                  otherRest &&
+                  otherTarget &&
+                  hasTrailingSlash(other) &&
+                  !hasTrailingSlash(otherTarget) &&
+                  otherRest[0] !== "/";
+                const otherNext = otherTarget + (otherNeedsSlash ? "/" : "") + otherRest;
+                if (otherNext !== next && !seen.has(otherNext)) {
+                  matchingLongerAlias = other;
+                  break;
+                }
+              }
+            }
+            if (!matchingLongerAlias) {
+              continue;
+            }
+            usedLongerAliases.add(matchingLongerAlias);
+          }
+          if (seen.has(next)) {
+            continue;
+          }
+          seen.add(next);
+          if (rests) {
+            rests.push(rest);
+          } else {
+            appliedRests.set(alias, [rest]);
+          }
+          aliases[key] = next;
+          changed = true;
+          // aliases are sorted from most to least specific, so restart with the new value
+          break;
+        }
       }
     }
   }

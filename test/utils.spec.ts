@@ -55,6 +55,122 @@ describe("alias", () => {
       expect(resolveAlias("~/foo/bar", aliases)).toBe("/src/foo/bar");
       expect(resolveAlias("~win/foo/bar", aliases)).toBe("C:/src/foo/bar");
     });
+    it("resolves distinct aliases sharing a name prefix", () => {
+      const prefixed = {
+        app: "/project/src",
+        appConfig: "app/config",
+        "~": "/project/src",
+        "~assets": "~/assets",
+        "@foo": "/root",
+        "@foo/bar": "@foo/bar/dist/index.mjs",
+      };
+      const normalized = normalizeAliases(prefixed);
+      expect(normalized.appConfig).toBe("/project/src/config");
+      expect(normalized["~assets"]).toBe("/project/src/assets");
+      expect(normalized["@foo/bar"]).toBe("@foo/bar/dist/index.mjs");
+      expect(resolveAlias("appConfig/settings.ts", prefixed)).toBe(
+        "/project/src/config/settings.ts",
+      );
+      expect(resolveAlias("~assets/logo.png", prefixed)).toBe("/project/src/assets/logo.png");
+    });
+    it("prefers a trailing-slash alias over its sibling without the slash", () => {
+      const withTrailing = {
+        app: "/project/index.js",
+        "app/": "/project/src",
+        appConfig: "app/config",
+      };
+      const normalized = normalizeAliases(withTrailing);
+      expect(normalized.appConfig).toBe("/project/src/config");
+      expect(resolveAlias("appConfig/settings.ts", withTrailing)).toBe(
+        "/project/src/config/settings.ts",
+      );
+      expect(resolveAlias("app/config/settings.ts", withTrailing)).toBe(
+        "/project/src/config/settings.ts",
+      );
+    });
+    it("resolves chained aliases independently of key order", () => {
+      const orders = [
+        { appConfig: "app/config", root: "/root", app: "root/src" },
+        { root: "/root", app: "root/src", appConfig: "app/config" },
+        { app: "root/src", appConfig: "app/config", root: "/root" },
+        { appConfig: "app/config", app: "root/src", root: "/root" },
+      ];
+      for (const aliases of orders) {
+        expect(normalizeAliases(aliases).appConfig).toBe("/root/src/config");
+        expect(resolveAlias("appConfig/settings.ts", aliases)).toBe("/root/src/config/settings.ts");
+      }
+    });
+    it("resolves chained aliases through a trailing-slash alias", () => {
+      const aliases = { "app/": "root/src", root: "/root", appConfig: "app/config" };
+      expect(normalizeAliases(aliases).appConfig).toBe("/root/src/config");
+    });
+    it("keeps empty alias targets relative", () => {
+      const aliases = { "app/": "", appConfig: "app/config" };
+      expect(normalizeAliases(aliases).appConfig).toBe("config");
+      expect(resolveAlias("appConfig/x", aliases)).toBe("config/x");
+    });
+    it("reuses an alias with a different suffix without treating it as a cycle", () => {
+      const aliases = {
+        "out/file": "a/c",
+        a: "b",
+        "b/c": "a/d",
+        "b/d": "/root",
+      };
+      expect(resolveAlias("out/file", aliases)).toBe("/root");
+      expect(
+        resolveAlias("out/file", {
+          "b/c": "a/d",
+          "out/file": "a/c",
+          a: "b",
+          "b/d": "/root",
+        }),
+      ).toBe("/root");
+    });
+    it("follows a growing chain that ends at a longer alias", () => {
+      const aliases = {
+        "out/file": "a/z",
+        a: "b/x",
+        b: "a/y",
+        "b/x/y/x/z": "/root",
+      };
+      expect(resolveAlias("out/file", aliases)).toBe("/root");
+    });
+    it("terminates when a cycle keeps adding suffixes", () => {
+      const aliases = { "out/file": "a/z", a: "b/x", b: "a/y" };
+      expect(normalizeAliases(aliases)["out/file"]).toBe("a/y/x/z");
+    });
+    it("follows chains where a target starts with the alias name", () => {
+      expect(
+        resolveAlias("out/file", {
+          "out/file": "start",
+          start: "a/x",
+          a: "abc",
+          abc: "/root",
+        }),
+      ).toBe("/root/x");
+      expect(
+        resolveAlias("out/file", {
+          "out/file": "start",
+          start: "a/x",
+          a: "a/b",
+          "a/b/x": "/root",
+        }),
+      ).toBe("/root");
+    });
+    it("terminates when alias values reference each other cyclically", () => {
+      expect(normalizeAliases({ a: "b/x", b: "a/y", c: "a/z" })).toEqual({
+        a: "a/y/x",
+        b: "a/y/x/y",
+        c: "a/y/x/z",
+      });
+      expect(normalizeAliases({ a: "b", b: "a" })).toEqual({ a: "a", b: "a" });
+      expect(normalizeAliases({ "out/file": "a/z", "a/x": "a/x", a: "a/x" })).toEqual({
+        "out/file": "a/x/z",
+        "a/x": "a/x",
+        a: "a/x",
+      });
+      expect(normalizeAliases({ "out/file": "a/z", "a/x": "a/x/w", a: "a/x" })).toBeDefined();
+    });
   });
 
   describe("reverseResolveAlias", () => {
