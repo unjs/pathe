@@ -164,6 +164,12 @@ describe("alias", () => {
         c: "a/y/x/z",
       });
       expect(normalizeAliases({ a: "b", b: "a" })).toEqual({ a: "a", b: "a" });
+      expect(normalizeAliases({ "out/file": "a/z", "a/x": "a/x", a: "a/x" })).toEqual({
+        "out/file": "a/x/z",
+        "a/x": "a/x",
+        a: "a/x",
+      });
+      expect(normalizeAliases({ "out/file": "a/z", "a/x": "a/x/w", a: "a/x" })).toBeDefined();
     });
   });
 

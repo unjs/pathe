@@ -31,6 +31,7 @@ export function normalizeAliases(_aliases: Record<string, string>) {
     // Suffix left after each alias was applied. If the same alias matches again and the
     // earlier suffix is still the tail, the chain keeps growing and cannot terminate.
     const appliedRests = new Map<string, string[]>();
+    const usedLongerAliases = new Set<string>();
     let changed = true;
     while (changed) {
       changed = false;
@@ -61,25 +62,52 @@ export function normalizeAliases(_aliases: Record<string, string>) {
             rest[0] !== "/";
           const next = target + (needsSlash ? "/" : "") + rest;
           const rests = appliedRests.get(alias);
-          // A longer alias that matches the new value can still end the chain
-          const matchedByLongerAlias = Object.keys(aliases).some(
-            (other) =>
-              other.length > alias.length &&
-              next.startsWith(other) &&
-              (hasTrailingSlash(other) || pathSeparators.has(next[other.length])),
+          const isGrowingCycle = rests?.some(
+            (prev) =>
+              rest.length > prev.length &&
+              rest.endsWith(prev) &&
+              (prev === "" ||
+                pathSeparators.has(prev[0]) ||
+                pathSeparators.has(rest[rest.length - prev.length - 1])),
           );
-          if (
-            !matchedByLongerAlias &&
-            rests?.some(
-              (prev) =>
-                rest.length > prev.length &&
-                rest.endsWith(prev) &&
-                (prev === "" ||
-                  pathSeparators.has(prev[0]) ||
-                  pathSeparators.has(rest[rest.length - prev.length - 1])),
-            )
-          ) {
-            continue;
+          if (isGrowingCycle) {
+            // A longer alias that matches the new value can still end the chain,
+            // provided it can apply to this key, produces an unseen value, and
+            // has not already been used to extend a growing chain for this key.
+            let matchingLongerAlias: string | undefined;
+            for (const other in aliases) {
+              if (
+                other.length <= alias.length ||
+                usedLongerAliases.has(other) ||
+                other === key ||
+                (key.startsWith(other) &&
+                  (hasTrailingSlash(other) || pathSeparators.has(key[other.length])))
+              ) {
+                continue;
+              }
+              if (
+                next.startsWith(other) &&
+                (hasTrailingSlash(other) || pathSeparators.has(next[other.length]))
+              ) {
+                const otherRest = next.slice(other.length);
+                const otherTarget = aliases[other];
+                const otherNeedsSlash =
+                  otherRest &&
+                  otherTarget &&
+                  hasTrailingSlash(other) &&
+                  !hasTrailingSlash(otherTarget) &&
+                  otherRest[0] !== "/";
+                const otherNext = otherTarget + (otherNeedsSlash ? "/" : "") + otherRest;
+                if (otherNext !== next && !seen.has(otherNext)) {
+                  matchingLongerAlias = other;
+                  break;
+                }
+              }
+            }
+            if (!matchingLongerAlias) {
+              continue;
+            }
+            usedLongerAliases.add(matchingLongerAlias);
           }
           if (seen.has(next)) {
             continue;
