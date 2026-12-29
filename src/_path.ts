@@ -285,6 +285,23 @@ export const basename: typeof path.basename = function (p, extension) {
 };
 
 export const parse: typeof path.parse = function (p) {
+  // UNC paths (//server/share/...) keep the server and share in the root,
+  // matching node:path.win32; a lone //server is not a UNC root.
+  const normalized = normalizeWindowsPath(p);
+  const unc = /^\/\/([^/]+)\/([^/]+)(\/|$)/.exec(normalized);
+  if (unc) {
+    const root = `//${unc[1]}/${unc[2]}${unc[3]}`;
+    const rest = normalized.slice(root.length);
+    const base = rest ? basename(rest) : "";
+    const extension = extname(base);
+    return {
+      root,
+      dir: rest ? dirname(normalized) : root,
+      base,
+      ext: extension,
+      name: base.slice(0, base.length - extension.length),
+    };
+  }
   // The root of the path such as '/' or 'c:\'
   const root = _PATH_ROOT_RE.exec(p)?.[0]?.replace(/\\/g, "/") || "";
   const base = basename(p);

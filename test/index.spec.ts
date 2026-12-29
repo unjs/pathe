@@ -340,6 +340,28 @@ it("parse", () => {
     ext: ".txt",
     name: "file",
   });
+  // UNC
+  expect(parse("//server/share/cache/q.json")).to.deep.equal({
+    root: "//server/share/",
+    dir: "//server/share/cache",
+    base: "q.json",
+    ext: ".json",
+    name: "q",
+  });
+  expect(parse("//server/share/")).to.deep.equal({
+    root: "//server/share/",
+    dir: "//server/share/",
+    base: "",
+    ext: "",
+    name: "",
+  });
+  expect(parse("//server/share")).to.deep.equal({
+    root: "//server/share",
+    dir: "//server/share",
+    base: "",
+    ext: "",
+    name: "",
+  });
 });
 
 runTest("relative", relative, [
