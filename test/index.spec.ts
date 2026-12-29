@@ -445,6 +445,21 @@ describe("mixed namespaces", () => {
   });
 });
 
+describe("lowercase Windows drive in process.cwd()", () => {
+  it("normalizes drive letter in resolve() and relative()", () => {
+    const origCwd = process.cwd;
+    process.cwd = vi.fn(() => String.raw`c:\projects\my-app`);
+    try {
+      expect(resolve()).to.equal("C:/projects/my-app");
+      expect(resolve("./src/a.ts")).to.equal("C:/projects/my-app/src/a.ts");
+      expect(relative(process.cwd(), "./src/a.ts")).to.equal("src/a.ts");
+      expect(relative("./src/a.ts", process.cwd())).to.equal("../..");
+    } finally {
+      process.cwd = origCwd;
+    }
+  });
+});
+
 runTest("matchesGlob", matchesGlob, [
   ["/foo/bar", "/foo/**", true],
   [String.raw`\foo\bar`, "/foo/**", true],

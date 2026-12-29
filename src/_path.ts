@@ -89,7 +89,7 @@ export const join: typeof path.join = function (...segments) {
 
 function cwd() {
   if (typeof process !== "undefined" && typeof process.cwd === "function") {
-    return process.cwd().replace(/\\/g, "/");
+    return normalizeWindowsPath(process.cwd());
   }
   return "/";
 }
