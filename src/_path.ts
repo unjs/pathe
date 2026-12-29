@@ -89,7 +89,13 @@ export const join: typeof path.join = function (...segments) {
 
 function cwd() {
   if (typeof process !== "undefined" && typeof process.cwd === "function") {
-    return process.cwd().replace(/\\/g, "/");
+    // Normalize the same way as `resolve()`/`relative()` arguments so a cwd
+    // with backslashes or a lowercase drive letter (some terminals and IDE
+    // tools start the process that way) doesn't produce two spellings of the
+    // same directory. Otherwise `relative(process.cwd(), rel)` sees `C:` vs
+    // `c:` as different drives and returns an absolute path.
+    // https://github.com/unjs/pathe/issues/296
+    return normalizeWindowsPath(process.cwd());
   }
   return "/";
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   basename,
@@ -414,6 +414,32 @@ describe("resolve with catastrophic process.cwd() failure", () => {
     expect(resolve(".", "./")).to.equal(".");
     expect(resolve("..", "..")).to.equal("../..");
     process.cwd = originalCwd;
+  });
+});
+
+describe("cwd() drive-letter normalization (https://github.com/unjs/pathe/issues/296)", () => {
+  const originalCwd = process.cwd;
+  afterEach(() => {
+    process.cwd = originalCwd;
+  });
+
+  it("resolve() normalizes a lowercase drive-letter cwd like its arguments", () => {
+    process.cwd = () => String.raw`c:\projects\my-app`;
+    // The argument spelling and the cwd fallback must agree...
+    expect(resolve(process.cwd())).to.equal("C:/projects/my-app");
+    // ...otherwise the same directory comes out in two spellings.
+    expect(resolve("./src/a.ts")).to.equal("C:/projects/my-app/src/a.ts");
+  });
+
+  it("relative(process.cwd(), rel) returns a relative path with a lowercase drive-letter cwd", () => {
+    process.cwd = () => String.raw`c:\projects\my-app`;
+    const rel = "./src/Button.stories.tsx";
+    // Before the fix, `C:` vs `c:` were treated as different drives and this
+    // returned the absolute path `c:/projects/my-app/src/Button.stories.tsx`.
+    expect(relative(process.cwd(), rel)).to.equal("src/Button.stories.tsx");
+    expect(relative(process.cwd(), String.raw`src\Button.stories.tsx`)).to.equal(
+      "src/Button.stories.tsx",
+    );
   });
 });
 
