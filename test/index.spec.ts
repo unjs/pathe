@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
+import pathDefault, {
   basename,
   dirname,
   extname,
@@ -442,6 +442,29 @@ describe("mixed namespaces", () => {
   it("nested namespaces work", () => {
     expect(posix.win32.posix.delimiter).to.equal(":");
     expect(win32.posix.win32.delimiter).to.equal(";");
+  });
+
+  it("preserves delimiter, posix, and win32 when copying or inspecting namespaces", () => {
+    for (const [ns, expectedDelimiter] of [
+      [pathDefault, ":"],
+      [posix, ":"],
+      [win32, ";"],
+    ] as const) {
+      expect(Object.hasOwn(ns, "delimiter")).to.equal(true);
+      expect(Object.hasOwn(ns, "posix")).to.equal(true);
+      expect(Object.hasOwn(ns, "win32")).to.equal(true);
+      expect(Object.hasOwn(ns, "resolve")).to.equal(true);
+      expect("delimiter" in ns).to.equal(true);
+      expect("posix" in ns).to.equal(true);
+      expect("win32" in ns).to.equal(true);
+      expect("resolve" in ns).to.equal(true);
+
+      const copy = { ...ns };
+      expect(copy.delimiter).to.equal(expectedDelimiter);
+      expect(copy.posix).to.equal(posix);
+      expect(copy.win32).to.equal(win32);
+      expect(copy.resolve).to.equal(resolve);
+    }
   });
 });
 
