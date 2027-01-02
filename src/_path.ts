@@ -285,6 +285,28 @@ export const basename: typeof path.basename = function (p, extension) {
 };
 
 export const parse: typeof path.parse = function (p) {
+  // UNC paths (`//server/share/...`): the server and share belong to the
+  // root, matching `path.win32.parse`. Without this the share boundary is
+  // lost and the share itself is reported as the basename at the share root.
+  const unc = /^\/\/([^/]+)\/([^/]+)(\/.*)?$/.exec(normalizeWindowsPath(p));
+  if (unc) {
+    const root = `//${unc[1]}/${unc[2]}${unc[3] ? "/" : ""}`;
+    const rest = unc[3] ? unc[3].slice(1) : "";
+    if (!rest.replace(/\/+$/, "")) {
+      return { root, dir: root, base: "", ext: "", name: "" };
+    }
+    const base = basename(rest);
+    const extension = extname(base);
+    const dirSegments = rest.replace(/\/+$/, "").split("/").slice(0, -1);
+    return {
+      root,
+      dir: dirSegments.length > 0 ? root + dirSegments.join("/") : root,
+      base,
+      ext: extension,
+      name: base.slice(0, base.length - extension.length),
+    };
+  }
+
   // The root of the path such as '/' or 'c:\'
   const root = _PATH_ROOT_RE.exec(p)?.[0]?.replace(/\\/g, "/") || "";
   const base = basename(p);
